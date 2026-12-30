@@ -15,14 +15,14 @@
 <path id="hill" fill="#12394c" stroke="#d3af70" d="M-3 221Q66 200 183 244T403 200V325H-3Z"/><use href="#hill" style="fill:url(#waves)"/><path fill="url(#waves)" d="M0 221Q66 200 183 244T403 200V325H0"/>
 </svg>
 <section id="content"></section><div id="msg" role="alert"></div><footer>丙午辞岁　 ·　 丁未迎春</footer></main>
-<script>
+<script src="./qr.js"></script><script>
 const box=document.querySelector('#content'),msg=document.querySelector('#msg');
 function show(html){box.innerHTML=html;msg.textContent='';box.style.animation='none';void box.offsetWidth;box.style.animation='';scrollTo(0,0)}
 function cover(){show(`<div class="year">2027</div><h1>新春来信<br>感恩有你</h1><div style="letter-spacing:3px">您有一封新春来信</div>
 <button id="mail" onclick="letter()" aria-label="打开贺信"><svg viewBox="0 0 320 216"><defs><linearGradient id="red" x2="0" y2="1"><stop stop-color="#ed5833"/><stop offset="1" stop-color="#aa100e"/></linearGradient><radialGradient id="gold"><stop stop-color="#fff1b6"/><stop offset="1" stop-color="#d8953e"/></radialGradient></defs>
 <rect x="9" y="38" width="302" height="171" rx="10" fill="#ac1914"/><rect x="25" y="12" width="270" height="144" rx="6" fill="#fff4cf" stroke="#d4a052"/><path d="M34 80V21H286V80" fill="none" stroke="#d9ae67"/><text x="160" y="48" text-anchor="middle" fill="#9e4c23" font-size="14" letter-spacing="5">见 字 如 面</text>
 <path fill="url(#red)" stroke="#f5b266" d="M9 58H311V199Q311 209 301 209H19Q9 209 9 199Z"/><path d="M10 201L160 97 310 201" fill="none" stroke="#ef9650"/><path d="M9 58H311L173 148Q160 156 147 148Z" fill="#8c100e" opacity=".5"/><path d="M9 58H311L173 140Q160 148 147 140Z" fill="url(#red)" stroke="#ffd38a" stroke-width="2"/>
-<circle cx="160" cy="132" r="33" fill="url(#gold)" stroke="#ffe4a0" stroke-width="3"/><circle cx="160" cy="132" r="28" fill="none" stroke="#ac5422"/><text x="160" y="144" font-size="34" fill="#a72411" text-anchor="middle">福</text></svg></button><button onclick="letter()">启封贺信</button><div style="margin-top:12px"><button class="light" onclick="ticket()">模拟抽奖</button></div>`)}
+<circle cx="160" cy="132" r="33" fill="url(#gold)" stroke="#ffe4a0" stroke-width="3"/><circle cx="160" cy="132" r="28" fill="none" stroke="#ac5422"/><text x="160" y="144" font-size="34" fill="#a72411" text-anchor="middle">福</text></svg></button><button onclick="letter()">启封贺信</button><div style="margin-top:12px"><button class="light" onclick="ticket()">现场抽奖</button></div>`)}
 function letter(){show(`<article class="paper letter"><h2 style="text-align:center">致亲爱的伙伴</h2><p>这一年，感谢有你。</p><p>清晨有人打开大门，午间有人端出热饭，夜深了还有人巡看灯火。柜台前的一声问候、办公桌前的一次核对，也都让我们的一天多了一份安心。</p><p>谢谢你在自己的岗位上，照应着这个大家庭。</p><p>新春将至，愿你有时间陪家人吃顿团圆饭，也有闲心做点自己喜欢的事。祝你和家人平安喜乐，岁岁安康！</p><div style="text-align:right">景德镇农商银行<br><small>二〇二七年新春</small></div></article><button onclick="bags()">收下祝福，挑个福袋</button>`)}
 function bags(){show(`<div class="paper"><h2>九福迎春</h2>挑一个喜欢的字，收下新年祝福<div class="bags">${[...'福禄寿喜安乐顺康吉'].map((c,i)=>`<button class="bag" style="animation-delay:-${i*.48}s" onclick="draw(${i})" aria-label="${c}字福袋"><svg viewBox="0 0 100 112"><path fill="#c8291b" stroke="#ebae4f" stroke-width="2" d="M32 29L21 8Q31 1 43 8Q53 -2 62 8L80 5 68 29C112 76 96 105 50 105S-12 76 32 29Z"/><path d="M30 27Q50 34 70 27M31 32Q50 39 69 32" fill="none" stroke="#ffda77" stroke-width="4"/><circle cx="50" cy="69" r="23" fill="#ffdf91"/><text x="50" y="79" font-size="29" fill="#a01c16" text-anchor="middle">${c}</text></svg></button>`).join('')}</div><small>一字一心意，看看哪一句说到了你心里</small></div>`)}
 const blessings=[
@@ -37,9 +37,52 @@ const blessings=[
 ['吉时相逢','愿新年的第一壶热茶，等来想见的人。那些说了好久的“改天见”，今年都能如约。']]
 function draw(i){
 const [title,wish]=blessings[i]
-show(`<article class="paper" style="padding:34px 22px"><div class="year">2027</div><div style="margin:28px auto;width:88px;height:88px;line-height:84px;font-size:54px;color:#ffe3a1;background:#b72118;border-radius:50%;outline:1px solid #ca963c;outline-offset:5px">${'福禄寿喜安乐顺康吉'[i]}</div><h2>${title}</h2><p style="font-size:19px;line-height:2;text-align:justify">${wish}</p><small>景德镇农商银行　敬祝</small></article><button onclick="ticket()">模拟抽奖</button><p><button class="light" onclick="bags()">再选祝福</button> <button class="light" onclick="letter()">重读贺信</button></p>`)
+show(`<article class="paper" style="padding:34px 22px"><div class="year">2027</div><div style="margin:28px auto;width:88px;height:88px;line-height:84px;font-size:54px;color:#ffe3a1;background:#b72118;border-radius:50%;outline:1px solid #ca963c;outline-offset:5px">${'福禄寿喜安乐顺康吉'[i]}</div><h2>${title}</h2><p style="font-size:19px;line-height:2;text-align:justify">${wish}</p><small>景德镇农商银行　敬祝</small></article><button onclick="ticket()">现场抽奖</button><p><button class="light" onclick="bags()">再选祝福</button> <button class="light" onclick="letter()">重读贺信</button></p>`)
 for(let j=0;j<26;j++){let p=document.createElement('i');p.style.cssText='left:'+Math.random()*98+'%;background:'+(j%2?'#edb646':'#cc4223')+';animation-delay:'+Math.random()+'s';document.body.append(p);setTimeout(()=>p.remove(),3200)}
 }
-function ticket(){location.href='https://spring2027-gifts-jdz7.aware-ring-4379.chatgpt.site/'+(/^#\d{16}$/.test(location.hash)?location.hash:'#demo')}
-if(/^#\d{16}$/.test(location.hash))ticket();else cover()
+async function post(params){
+const r=await fetch('https://spring2027-gifts-jdz7.aware-ring-4379.chatgpt.site/api',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(params)})
+if(!r.headers.get('content-type')?.includes('application/json'))throw Error('抽奖服务暂时未连接，请稍后重试');const d=await r.json()
+if(d.error)throw Error(d.error)
+return d
+}
+const time=s=>new Date(s).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})
+let active='',seq=0
+const format=s=>s.match(/.{1,4}/g).join(' ')
+const safe=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const oldShow=show
+show=html=>{active='';seq++;oldShow(html)}
+
+const demo=!/^#\d{16}$/.test(location.hash)
+function deviceID(){
+const k='spring-browser-2027'
+let val=localStorage.getItem(k)
+if(!val){val=Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('');localStorage.setItem(k,val)}
+if(localStorage.getItem(k)!==val)throw Error('请允许浏览器保存活动记录')
+return val
+}
+function picture(code){
+const q=qrcode(0,'M')
+q.addData('SPRING2027:'+code)
+q.make()
+return '<div style="max-width:198px;margin:auto">'+q.createSvgTag(6,24)+'</div>'
+}
+async function ticket(open=false,quiet=false){
+if(!quiet)show('<article class="paper">正在查验抽奖资格…</article>')
+let id=++seq
+try{
+const d=await post({action:open?'open':'view',token:location.hash.slice(1),device:deviceID(),demo})
+if(id!==seq)return
+if(quiet&&!d.used){msg.textContent='';return}
+let body
+if(!d.opened)body='<h2>新春好运签</h2>'+(demo?'<p>一等奖 10 份　二等奖 30 份<br>三等奖 50 份　参与奖 100 份</p>':'')+'<p>每人一次，抽中后结果不变。<br>请用同一微信查看结果，勿清除缓存。</p><button onclick="ticket(true)">立即抽奖</button>'
+else body='<h2>恭喜抽中 · '+safe(d.prize)+'</h2><div class="stub">'+(d.used?'<h2 style="color:#156450">已领取</h2>核销时间<br>'+time(d.used)+'<p>愿你三餐有暖，四季有喜。</p>':'<b>待领取</b>'+picture(d.code)+'<div class="digits">'+format(d.code)+'</div>请出示二维码，切勿转发<br><button class="light" onclick="ticket()">刷新领取状态</button>')+'</div>'
+show('<article class="paper"><span class="seal">'+(demo?'模拟抽奖 · 不发实物':'新春抽奖')+'</span>'+body+'</article><button onclick="letter()">读贺信，选祝福</button>')
+if(d.opened&&!d.used)active='yes'
+}catch(e){if(id!==seq)return;if(!quiet)show('<article class="paper"><h2>新春抽奖</h2><p>'+safe(e.message)+'</p><button onclick="ticket()">重新查看</button></article><button onclick="letter()">阅读贺信</button>');else msg.textContent='网络异常，请刷新领取状态'}
+}
+function refresh(){if(active&&!document.hidden)ticket(false,true)}
+setInterval(refresh,8000);document.addEventListener('visibilitychange',refresh)
+window.onhashchange=()=>location.reload()
+if(location.hash==='#ticket'||location.hash==='#demo'||!demo)ticket();else cover()
 </script></html>

@@ -1,0 +1,77 @@
+<!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>新春好礼 · 核销台</title>
+<style>body{margin:24px auto;padding:0 18px;max-width:580px;background:#fff6e6;color:#6c231c;font:16px/1.7 sans-serif}button,input,select,textarea{font:inherit;box-sizing:border-box;width:100%;padding:12px;border-radius:10px;border:1px solid #c79069;margin:5px 0}button{background:#a2281a;color:white;cursor:pointer}button:disabled{opacity:.5}#confirm{background:#12574e}details{background:white;border-radius:10px;margin:14px 0;padding:14px}summary{cursor:pointer}#status{font-weight:bold;white-space:pre-line}pre{white-space:pre-wrap}a{color:#16524c}small{display:block}</style>
+<h2>新春好礼 · 核销台</h2><select id="mode"><option value="demo">演练 · 不发实物</option><option value="live">正式活动</option></select>
+<input type="password" id="pw" placeholder="工作人员密钥"><button id="scan" onclick="scan()">扫码查验</button><video id="cam" playsinline muted hidden style="width:100%"></video><input id="number" inputmode="numeric" placeholder="10 位兑奖码"><button onclick="run('lookup')">查验礼品</button>
+<p id="status" role="status"></p><button id="confirm" hidden onclick="run('redeem')">确认核销</button>
+<small>仅在本次显示“核销成功”后发放。断网请先复查，并向其他工作人员核实。</small>
+<details><summary>发券与领取进度</summary><button onclick="run('list')">查看进度和个人链接</button><p id="stats"></p><div id="links"></div>
+<details><summary>首次生成本场福券</summary><p>每行填写礼品名和数量，用空格隔开。每场只生成一次，点击抽奖时随机分配，每券一份，生成后不可修改。请先核对总数。</p>
+<textarea id="items" rows="5" placeholder="礼品名称 数量"></textarea><button onclick="run('create')">核对数量并生成</button></details></details>
+<script src="./read.js"></script><script>
+let stream
+function stopCam(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;el('cam').hidden=true;el('scan').textContent='扫码查验'}
+window.addEventListener('pagehide',stopCam)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCam()})
+async function scan(){
+ if(stream)return stopCam()
+ if(!el('pw').value.trim()){statusBox.textContent='请先输入工作人员密钥';return}
+ reset()
+ try{
+ const v=el('cam'),c=document.createElement('canvas'),ctx=c.getContext('2d',{willReadFrequently:true})
+ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}})
+ v.srcObject=stream;v.hidden=false;await v.play();el('scan').textContent='停止扫码'
+ const detect=()=>{
+ if(!stream)return
+ if(v.readyState>=2&&v.videoWidth){
+ c.width=Math.min(800,v.videoWidth);c.height=Math.round(c.width*v.videoHeight/v.videoWidth);ctx.drawImage(v,0,0,c.width,c.height)
+ let r=jsQR(ctx.getImageData(0,0,c.width,c.height).data,c.width,c.height)
+ if(r&&/^SPRING2027:\d{10}$/.test(r.data)){stopCam();el('number').value=r.data.split(':')[1];if((el('mode').value==='demo')!==el('number').value.startsWith('1')){statusBox.textContent='二维码与当前场次不符，请先核对活动场次';return}run('lookup');return}
+ }
+ setTimeout(detect,160)}
+ detect()
+ }catch{stopCam();statusBox.textContent='无法使用摄像头，请用系统浏览器打开核销台，或手输10位兑奖码'}
+}
+
+async function post(params){
+const r=await fetch('https://spring2027-gifts-jdz7.aware-ring-4379.chatgpt.site/api',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(params)})
+if(!r.headers.get('content-type')?.includes('application/json'))throw Error('抽奖服务暂时未连接，请稍后重试');const d=await r.json()
+if(d.error)throw Error(d.error)
+return d
+}
+const time=s=>new Date(s).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})
+
+const el=id=>document.getElementById(id),statusBox=el('status')
+let checked=''
+function reset(){checked='';el('confirm').hidden=true;statusBox.textContent='';el('links').replaceChildren();el('stats').textContent=''}
+el('mode').onchange=()=>{reset();el('items').value='';el('number').value=''}
+el('pw').oninput=reset
+el('number').oninput=()=>{checked='';el('confirm').hidden=true;statusBox.textContent=''}
+async function run(action){stopCam();
+const demo=el('mode').value==='demo',key=el('pw').value.trim(),code=el('number').value.replace(/\s/g,'')
+if(action==='redeem'&&(!checked||checked!==code))return
+if(!key){statusBox.textContent='请先输入工作人员密钥';return}
+let items=[]
+if(action==='create'){
+for(let line of el('items').value.trim().split('\n')){let m=line.trim().match(/^(.+)\s+(\d+)$/);if(!m||!Number(m[2])){statusBox.textContent='请逐行填写礼品名和正整数数量';return}items.push([m[1],+m[2]])}
+if(!window.confirm((demo?'演练':'正式')+'共 '+items.reduce((s,x)=>s+x[1],0)+' 张。生成后不能更改，确认吗？'))return
+}
+reset();statusBox.textContent='正在查询…'
+const locks=document.querySelectorAll('input,button,select,textarea');locks.forEach(e=>e.disabled=true)
+try{
+let d=await post({action,demo,key,code,items})
+statusBox.textContent=''
+if(action==='lookup'){
+statusBox.textContent=d.prize+' · '+code+'\n'+(d.used?'已领取，请勿重复发放 '+time(d.used):'待领取')
+if(!d.used){checked=code;el('confirm').hidden=false}
+}
+if(action==='redeem'){statusBox.textContent='核销成功 · '+code+'\n'+(demo?'仅演练 · ':'请发放 ')+d.prize;el('number').value=''}
+if(action==='create')statusBox.textContent='已生成，请点击查看进度和个人链接'
+if(action==='list'){
+el('stats').textContent='总券 '+d.rows.length+' · 已揭晓 '+d.rows.filter(x=>x.opened).length+' · 已领取 '+d.rows.filter(x=>x.used).length+'。仅向本人分发对应链接，勿分享整个列表。'
+for(const z of d.stock){let line=document.createElement('div');line.textContent=z.prize+' 共 '+z.total+'，已抽 '+z.drawn+'，已领 '+z.redeemed;el('links').append(line)}
+if(demo)return
+for(const row of d.rows){let a=document.createElement('a');a.href='https://xd330595-sudo.github.io/2027spring/#'+row.token;a.textContent=row.id+' · '+row.token+' · '+(row.used?'已领':row.opened?'待领':'未开');a.target='_blank';let p=document.createElement('p');p.append(a);el('links').append(p)}
+}
+}catch(e){statusBox.textContent=e.message+'。如已点核销，请先复查。'}finally{locks.forEach(e=>e.disabled=false)}
+}
+</script></html>
