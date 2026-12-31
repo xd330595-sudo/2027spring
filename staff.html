@@ -16,24 +16,38 @@ summary{font-weight:600;cursor:pointer}#counts{display:grid;grid-template-column
 <article id="login"><h2>工作人员登录</h2><p class="note">本场仅使用一台手机、同一个浏览器。奖池及领取记录只保存在这里，请勿使用无痕模式或清理缓存。</p>
 <form id="form"><input type="password" id="pw" required placeholder="输入工作人员密钥" autocomplete="off"><button>进入核销台</button></form><output id="err"></output></article>
 <section id="desk" hidden>
-<article><div id="counts"></div><button id="scan" onclick="scan()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15M2 12H22"/></svg><span id="scantext">扫码揭晓奖品</span></button>
+<article><div id="counts"></div><button id="scan" onclick="scan()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15M2 12H22"/></svg><span id="scantext">扫描兑奖码</span></button>
 <video id="cam" playsinline muted hidden></video>
 <label class="file">拍照或从相册识别<input id="photo" type="file" accept="image/*" hidden></label>
-<p class="note">首次扫码立即抽取并锁定奖品。相机不可用时，可输入兑奖码。</p>
-<form id="manual"><input id="code" inputmode="numeric" autocomplete="off" placeholder="12 位兑奖码" required><button class="minor">查询或抽奖</button></form>
-<div id="result" role="status"></div><button id="confirm" hidden onclick="redeem()">确认已发放</button>
+<p class="note">扫码核对预先分配的奖品。相机不可用时，可输入兑奖码。</p>
+<form id="manual"><input id="code" inputmode="numeric" autocomplete="off" placeholder="12 位兑奖码" required><button class="minor">查询奖项</button></form>
+<div id="result" role="status"></div><div id="receipt" style="text-align:center"></div><button id="confirm" hidden onclick="redeem()">确认已发放</button>
 <p class="note">请先核对礼品，交付后立即确认。遇重复扫码，请核实领取记录，勿重复发放。</p></article>
-<details open><summary>奖品余量</summary><div id="inventory"></div></details>
-<details><summary>领取记录与备份</summary><p class="note">每次抽取和确认都会自动保存到本机。请定期下载备份，换机前停止发奖，并在新手机的空奖池导入最新备份。不要同时启用两台核销手机。</p>
+<details open><summary>尚未查验的奖品</summary><div id="inventory"></div></details>
+<details><summary>领取记录与备份</summary><p class="note">每次查询和确认都会自动保存到本机。请定期下载备份，换机前停止发奖，并在新手机的空奖池导入最新备份。不要同时启用两台核销手机。</p>
 <button onclick="backup()">下载当前备份</button><label class="file">在空奖池恢复备份<input type="file" id="restore" accept=".json" hidden></label><output id="info"></output><div id="log"></div></details>
 <button class="minor" onclick="location.reload()">锁定核销台</button>
-</section></main><script src="./read.js"></script><script>
+</section></main><script src="./qr.js"></script><script src="./read.js"></script><script>
+const enc=new TextEncoder(),unpack=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0))
+const algorithm={name:'ECDSA',namedCurve:'P-256'},sigAlg={name:'ECDSA',hash:'SHA-256'}
+async function decrypt(raw,packet){
+ const bytes=unpack(packet),k=await crypto.subtle.importKey("raw",raw,"AES-GCM",false,["decrypt"])
+ return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:bytes.slice(0,12)},k,bytes.slice(12))))
+}
+let catalog,signer
+async function receipt(code){
+ const sig=await crypto.subtle.sign(sigAlg,signer,enc.encode('JDZ27F:'+code))
+ const q=qrcode(0,'M')
+ q.addData('https://xd330595-sudo.github.io/2027spring/#ok='+btoa(String.fromCharCode(...new Uint8Array(sig))));q.make()
+ el('receipt').innerHTML='<p>请员工用原浏览器扫码确认已领取</p>'+q.createSvgTag(4,18)
+ el('receipt').firstElementChild.nextElementSibling.style.maxWidth='100%'
+}
 const el=id=>document.getElementById(id)
-const names=['一等奖','二等奖','三等奖','参与奖'],totals=[10,30,50,100],eventID='JDZ27D'
+const names=['一等奖','二等奖','三等奖','参与奖'],totals=[10,30,50,100],eventID='JDZ27F'
 const display=s=>new Date(s).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})
 let db,stream,busy=false,selected='',records=[],session=0
 const report=s=>el('result').textContent=s
-function clearSelection(){selected='';el('confirm').hidden=true;report('')}
+function clearSelection(){el('receipt').replaceChildren();selected='';el('confirm').hidden=true;report('')}
 function transact(mode,fn){
  return new Promise((resolve,reject)=>{
  const tx=db.transaction('prizes',mode),s=tx.objectStore('prizes'),all=s.getAll()
@@ -56,15 +70,17 @@ el('form').onsubmit=async e=>{
  try{
  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('desk27-'+el('pw').value.trim()))
  if([...new Uint8Array(bytes)].map(n=>n.toString(16).padStart(2,'0')).join('')!=='516bec19e2824b7d8123047b9f048278f44daac6ef2c0273e7ce2e6345d71702')throw Error('密钥不正确，请重新输入。')
+ const raw=await crypto.subtle.digest('SHA-256',enc.encode('tickets:'+el('pw').value.trim()))
+ catalog=await decrypt(raw,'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')
+ signer=await crypto.subtle.importKey('jwk',await decrypt(raw,'AQeHQNE0oi4E1cm/BpFI5L47adVhfl/Ea8XSKe1vQPh5U9TeKafb4cyNlnvx5BUKrNy9+EgOuXPqrUEozQVUlJ3H3kl78xZPZAbh3O9w9umtVKMgr3P6mSDrYfQASobTv6g/eX3ElIAfWIy3wcWZeI9+Vsji5ORcBiWIKU16CFM56JjCBo6s33cusOqYgttJgDqCzNcHPk8CX7DQ4ptDscDJGPFIuyJrvYMF0myJAwiPFaiLMYYZ+7GGH7AJeEpS1OW/tIRZPxPGz1hH'),algorithm,false,['sign'])
  await connect();await refresh();el('pw').value='';el('login').hidden=true;el('desk').hidden=false
  }catch(e){el('err').textContent=e.message}
 }
 function balance(rows){let n=totals.slice();for(const r of rows)if(--n[r.tier]<0)throw Error('奖池数据有误');return n}
-function random(n){let x;do{x=crypto.getRandomValues(new Uint32Array(1))[0]}while(x>=2**32-2**32%n);return x%n}
 async function refresh(){
  records=await transact('readonly',rows=>rows)
  const left=balance(records),used=records.filter(r=>r.used).length
- el('counts').innerHTML=['剩余','待发放','已领取'].map((label,i)=>'<div><b>'+[190-records.length,records.length-used,used][i]+'</b>'+label+'</div>').join('')
+ el('counts').innerHTML=['未查验','待发放','已领取'].map((label,i)=>'<div><b>'+[190-records.length,records.length-used,used][i]+'</b>'+label+'</div>').join('')
  el('inventory').innerHTML=names.map((n,i)=>'<div>'+n+'<span>剩余 '+left[i]+' / '+totals[i]+' 份</span></div>').join('')
  el('log').replaceChildren()
  for(const r of records.sort((a,b)=>b.at-a.at)){let p=document.createElement('p');p.className='note';p.textContent=r.code+' · '+names[r.tier]+' · '+(r.used?'已领 '+display(r.used):'待发放');el('log').append(p)}
@@ -72,19 +88,19 @@ async function refresh(){
 async function lookup(code){
  if(busy)return
  stopCam();clearSelection()
- if(!/^\d{12}$/.test(code)||Number(code)%97!==0){report('兑奖码校验未通过，请核对 12 位数字。');return}
+ if(!/^\d{12}$/.test(code)||!Number.isInteger(catalog[code])){report('兑奖码校验未通过，请核对 12 位数字。');return}
  busy=true;el('code').value=code;el('code').disabled=true
  try{
  const row=await transact('readwrite',(rows,s)=>{
  const old=rows.find(r=>r.code===code)
  if(old)return old
  if(rows.length>=190)throw Error('本场 190 份奖品已全部抽出。')
- let x=random(190-rows.length),tier=balance(rows).findIndex(n=>(x-=n)<0)
- if(tier<0)throw Error('库存异常，请暂停发放')
+ const tier=catalog[code]
+ if(balance(rows)[tier]<=0)throw Error('库存异常，请暂停发放')
  let r={code,tier,at:Date.now(),used:null};s.add(r);return r
  })
  report(names[row.tier]+' · '+code+'\n'+(row.used?'已领取 · 请勿再次发放\n'+display(row.used):'待发放'))
- if(!row.used){selected=code;el('confirm').hidden=false}
+ if(row.used)await receipt(code);else {selected=code;el('confirm').hidden=false}
  await refresh()
  }catch(e){report(e.message)}finally{busy=false;el('code').disabled=false}
 }
@@ -100,10 +116,10 @@ async function redeem(){
  if(!r||r.used)throw Error('已领取或无效，请勿重复发放。')
  r.used=Date.now();s.put(r);return r
  })
- report('核销成功 · '+names[r.tier]+'\n'+code+' · '+display(r.used));el('code').value='';await refresh()
+ report('核销成功 · '+names[r.tier]+'\n'+code+' · '+display(r.used));el('code').value='';await refresh();await receipt(code)
  }catch(e){report(e.message)}finally{busy=false;el('code').disabled=false}
 }
-function stopCam(){session++;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;el('cam').hidden=true;el('scantext').textContent='扫码揭晓奖品'}
+function stopCam(){session++;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;el('cam').hidden=true;el('scantext').textContent='扫描兑奖码'}
 window.onpagehide=stopCam;document.onvisibilitychange=()=>{if(document.hidden)stopCam()}
 function decode(im,w,h){
  const c=document.createElement('canvas');let scale=Math.min(1,1280/Math.max(w,h));c.width=w*scale;c.height=h*scale
@@ -111,7 +127,7 @@ function decode(im,w,h){
  const result=jsQR(ctx.getImageData(0,0,c.width,c.height).data,c.width,c.height)
  if(!result)return false
  stopCam()
- if(!/^JDZ27D:\d{12}$/.test(result.data)){report('这不是本场演练的兑奖码，请扫描员工福袋内的二维码。');return true}
+ if(!/^JDZ27F:\d{12}$/.test(result.data)){report('这不是本场演练的兑奖码，请扫描员工福袋内的二维码。');return true}
  lookup(result.data.slice(7));return true
 }
 async function scan(){
@@ -145,7 +161,7 @@ el('restore').onchange=async e=>{
  e.target.value='';stopCam();clearSelection()
  try{
  const data=JSON.parse(await f.text()),r=data.records
- if(data.eventID!==eventID||!Array.isArray(r)||r.length>190||r.some(x=>typeof x.code!=='string'||!/^\d{12}$/.test(x.code)||!Number.isInteger(x.tier)||x.tier<0||x.tier>3||!Number.isSafeInteger(x.at)||!(x.used===null||Number.isSafeInteger(x.used))))throw Error('备份格式错误或场次不符')
+ if(data.eventID!==eventID||!Array.isArray(r)||r.length>190||r.some(x=>typeof x.code!=='string'||!/^\d{12}$/.test(x.code)||catalog[x.code]!==x.tier||!Number.isInteger(x.tier)||x.tier<0||x.tier>3||!Number.isSafeInteger(x.at)||!(x.used===null||Number.isSafeInteger(x.used))))throw Error('备份格式错误或场次不符')
  balance(r)
  if(!confirm('请确认原核销手机已停止发奖，恢复 '+r.length+' 条记录？'))return
  await transact('readwrite',(rows,s)=>{if(rows.length)throw Error('当前设备已有记录，不可覆盖。');for(let x of r)s.add(x)})
